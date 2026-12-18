@@ -15,3 +15,6 @@ webapp_config.json
 *.csv
 *.log
 workspace/
+
+google_auth.json
+sync_log.txt
