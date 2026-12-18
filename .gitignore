@@ -1,0 +1,17 @@
+# Virtual environment & Python cache
+venv/
+__pycache__/
+*.pyc
+
+# Local browser profiles & auth/credential files
+chrome_google_profile/
+st_creds.dpapi
+st_auth.json
+webapp_config.json
+
+# Downloaded/temp exports & logs
+*.xlsx
+*.xls
+*.csv
+*.log
+workspace/
