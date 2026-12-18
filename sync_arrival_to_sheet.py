@@ -320,7 +320,9 @@ def download_monthly_reports(st_page, report_name, start_field, end_field, file_
     return saved_items
 
 
-def main(skip_arrival=False):
+def main(mode="both"):
+    run_arrival = mode in ("both", "arrival")
+    run_sales = mode in ("both", "sales")
     webapp_url, token = load_webapp_config()
 
     months = get_rolling_months(3)
@@ -332,8 +334,7 @@ def main(skip_arrival=False):
     arrival_local_path = os.path.join(download_dir, arrival_base_filename)
     arrival_upload_filename = f"{today_str}_{arrival_base_filename}"
 
-    if skip_arrival:
-        print("=== TEST MODE: Skipping Arrival Report download & upload ===\n")
+    print(f"=== SYNC MODE: {mode.upper()} ===\n")
 
     with sync_playwright() as p:
         st_browser = p.chromium.launch(headless=False, channel=BROWSER_CHANNEL)
@@ -354,7 +355,7 @@ def main(skip_arrival=False):
         click_visible_text(st_page, "Report")
         st_page.wait_for_timeout(1200)
 
-        if not skip_arrival:
+        if run_arrival:
             print(f"[Arrival] Downloading NTK - Arrival Report ({arrival_start} to {arrival_end})...")
             click_visible_text(st_page, "NTK - Arrival Report")
             st_page.wait_for_timeout(1200)
@@ -380,38 +381,41 @@ def main(skip_arrival=False):
             print(f"  Saved: {arrival_local_path}")
             st_page.wait_for_timeout(800)
 
-        print(f"\n[Teaching Score] Downloading ({', '.join(m[0] for m in months)})...")
-        ts_items = download_monthly_reports(
-            st_page,
-            report_name="NTK - Teaching Score",
-            start_field="startDate",
-            end_field="endDate",
-            file_prefix="NTK_Teaching_Score",
-            months=months,
-            download_dir=download_dir,
-        )
+        ts_items, sales_items = [], []
+        if run_sales:
+            print(f"\n[Teaching Score] Downloading ({', '.join(m[0] for m in months)})...")
+            ts_items = download_monthly_reports(
+                st_page,
+                report_name="NTK - Teaching Score",
+                start_field="startDate",
+                end_field="endDate",
+                file_prefix="NTK_Teaching_Score",
+                months=months,
+                download_dir=download_dir,
+            )
 
-        print(f"\n[Sales Report] Downloading ({', '.join(m[0] for m in months)})...")
-        sales_items = download_monthly_reports(
-            st_page,
-            report_name="NTK - Sales Report (General)",
-            start_field="start",
-            end_field="end",
-            file_prefix="NTK_Sales_Report",
-            months=months,
-            download_dir=download_dir,
-        )
+            print(f"\n[Sales Report] Downloading ({', '.join(m[0] for m in months)})...")
+            sales_items = download_monthly_reports(
+                st_page,
+                report_name="NTK - Sales Report (General)",
+                start_field="start",
+                end_field="end",
+                file_prefix="NTK_Sales_Report",
+                months=months,
+                download_dir=download_dir,
+            )
 
         st_browser.close()
 
-    if not skip_arrival:
+    if run_arrival:
         print(f"\n[Upload 1] Uploading {arrival_upload_filename} to KLN Student Base...")
         arrival_res = upload_arrival_via_webapp(webapp_url, token, arrival_local_path, arrival_upload_filename)
         print("ARRIVAL SUCCESS:", arrival_res.get("message", "Import completed."))
 
-    print(f"\n[Upload] Uploading {len(ts_items)} Teaching Score + {len(sales_items)} Sales files to Sales Data Base...")
-    sdb_res = upload_sales_db_via_webapp(webapp_url, token, ts_items, sales_items)
-    print("SALES DATA BASE SUCCESS:", sdb_res.get("message", "Import completed."))
+    if run_sales:
+        print(f"\n[Upload] Uploading {len(ts_items)} Teaching Score + {len(sales_items)} Sales files to Sales Data Base...")
+        sdb_res = upload_sales_db_via_webapp(webapp_url, token, ts_items, sales_items)
+        print("SALES DATA BASE SUCCESS:", sdb_res.get("message", "Import completed."))
     print(f"\nLocal archive folder: {download_dir}")
 
 
@@ -432,4 +436,11 @@ if __name__ == "__main__":
             raise RuntimeError("Provide the path to the Excel file after --backfill-sales.")
         upload_sales_backfill(sys.argv[idx + 1])
     else:
-        main(skip_arrival=("--skip-arrival" in sys.argv))
+        if "--mode" in sys.argv:
+            idx = sys.argv.index("--mode")
+            mode_val = (sys.argv[idx + 1] if idx + 1 < len(sys.argv) else "both").strip().lower()
+            if mode_val not in ("both", "arrival", "sales"):
+                raise RuntimeError("Invalid --mode. Use: both, arrival, or sales.")
+            main(mode=mode_val)
+        else:
+            main(mode="sales" if "--skip-arrival" in sys.argv else "both")

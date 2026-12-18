@@ -1,10 +1,32 @@
 @echo off
-title NTK Arrival Sync Bot (1-Click Web App)
-cd /d "C:\Users\jackk\Desktop\db-cloud-agent"
+title NTK SchoolTracs Sync Bot
+cd /d "%~dp0"
+
+set "PY_EXE=%~dp0venv\Scripts\python.exe"
+if not exist "%PY_EXE%" set "PY_EXE=python"
+
 echo ==================================================
-echo Starting NTK Arrival Sync (%date% %time%)
+echo   NTK SchoolTracs Sync (%date% %time%)
 echo ==================================================
-"C:\Users\jackk\AppData\Local\Programs\Python\Python312\python.exe" sync_arrival_to_sheet.py
+echo   [1] Both (Arrival + Teaching Score ^& Sales)
+echo   [2] Arrival Only (KLN Student Base)
+echo   [3] Teaching Score ^& Sales Only (Sales Data Base)
+echo ==================================================
+choice /c 123 /n /m "Select mode [1, 2, or 3]: "
+
+if errorlevel 3 (
+    set "SYNC_MODE=sales"
+) else if errorlevel 2 (
+    set "SYNC_MODE=arrival"
+) else (
+    set "SYNC_MODE=both"
+)
+
+echo.
+echo Starting sync in [%SYNC_MODE%] mode...
+echo.
+"%PY_EXE%" sync_arrival_to_sheet.py --mode %SYNC_MODE%
+
 echo.
 echo ==================================================
 echo Finished. Press any key to close this window.
