@@ -2,8 +2,17 @@
 title NTK SchoolTracs Sync Bot
 cd /d "%~dp0"
 
-set "PY_EXE=%~dp0venv\Scripts\python.exe"
-if not exist "%PY_EXE%" set "PY_EXE=python"
+set "PY_EXE="
+for %%P in (
+    "%~dp0venv\Scripts\python.exe"
+    "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
+    "python"
+) do (
+    if not defined PY_EXE (
+        "%%~P" -c "import playwright" >nul 2>&1 && set "PY_EXE=%%~P"
+    )
+)
+if not defined PY_EXE set "PY_EXE=python"
 
 echo ==================================================
 echo   NTK SchoolTracs Sync (%date% %time%)
